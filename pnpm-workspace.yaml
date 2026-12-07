@@ -1,0 +1,23 @@
+packages:
+  - docker/prisma-cli
+
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  '@parcel/watcher': true
+  bcrypt: true
+  esbuild: true
+  fsevents: false
+  msw: false
+  prisma: true
+  sharp: true
+  unrs-resolver: true
+
+verifyDepsBeforeRun: error
+
+overrides:
+  '@prisma/config>deepmerge-ts': 8.0.2
+  '@prisma/config>effect': 3.22.1
+  'casbin>csv-parse': 7.0.2
+  'minimatch@>=9 <11': 11.0.10
+  'glob@>=10 <14': 14.0.6

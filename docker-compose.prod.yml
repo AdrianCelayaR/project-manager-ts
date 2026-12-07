@@ -1,0 +1,60 @@
+name: project-catalog-prod
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:?Set POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+      POSTGRES_DB: "${POSTGRES_DB:?Set POSTGRES_DB}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    image: project-catalog-app-prod
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL}"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET}"
+      APP_ORIGIN: "${APP_ORIGIN:?Set APP_ORIGIN}"
+      TRUST_PROXY_IP: "${TRUST_PROXY_IP:-false}"
+      NEXT_PUBLIC_APP_URL: "${APP_ORIGIN:?Set APP_ORIGIN}"
+      NODE_ENV: "production"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  bootstrap:
+    profiles: ["bootstrap"]
+    image: project-catalog-bootstrap
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: deps
+    entrypoint: ["pnpm", "run", "admin:bootstrap"]
+    environment:
+      DATABASE_URL: "${DATABASE_URL:?Set DATABASE_URL}"
+      NODE_ENV: "production"
+    volumes:
+      - ./scripts/bootstrap-admin.ts:/app/scripts/bootstrap-admin.ts:ro
+      - ./src/_lib/auth/bootstrap.ts:/app/src/_lib/auth/bootstrap.ts:ro
+      - ./src/_lib/utils/validators.ts:/app/src/_lib/utils/validators.ts:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

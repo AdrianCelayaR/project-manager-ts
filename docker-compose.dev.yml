@@ -1,0 +1,4 @@
+# Legacy compatibility file.
+# The default docker-compose.yml is now the development setup,
+# so `docker compose up -d` is enough for local use.
+services: {}

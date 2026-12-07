@@ -1,0 +1,64 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: project_catalog
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    image: project-catalog-app-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: deps
+    command: pnpm run dev
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:5555:5555"
+    volumes:
+      - .:/app
+      - app_node_modules:/app/node_modules
+      - /app/.next
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/project_catalog?schema=public"
+      JWT_SECRET: "${JWT_SECRET:-dev-secret-change-in-production-min-32-chars!}"
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+      NODE_ENV: "development"
+    depends_on:
+      db:
+        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
+
+  setup:
+    image: project-catalog-app-dev
+    command: sh -c "pnpm install --offline --frozen-lockfile --store-dir /pnpm/store/v11 && pnpm exec prisma generate && pnpm exec prisma migrate deploy && pnpm run db:seed"
+    volumes:
+      - .:/app
+      - app_node_modules:/app/node_modules
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/project_catalog?schema=public"
+      JWT_SECRET: "${JWT_SECRET:-dev-secret-change-in-production-min-32-chars!}"
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+      NODE_ENV: "development"
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  app_node_modules:

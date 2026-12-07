@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: project_catalog_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d project_catalog_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/project_catalog_test?schema=public
+      TEST_DATABASE_URL: postgresql://test:test@localhost:5432/project_catalog_test?schema=public
+      JWT_SECRET: ci-test-secret-only-not-for-production-123456
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prisma generate
+      - run: pnpm run lint
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm run test:coverage --runInBand
+      - run: pnpm audit
+      - run: pnpm run build
+      - run: pnpm exec prisma migrate deploy
+      - run: pnpm run test:integration
+
+  clean-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start clean development environment
+        run: docker compose -p project-catalog-ci up -d --build
+      - name: Check application
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:3000/; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -p project-catalog-ci logs --no-color
+          exit 1
+      - name: Clean up test environment
+        if: always()
+        run: docker compose -p project-catalog-ci down --volumes

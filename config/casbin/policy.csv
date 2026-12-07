@@ -1,0 +1,17 @@
+p, admin, /api/users, GET
+p, admin, /api/users, POST
+p, admin, /api/users/*, GET
+p, admin, /api/users/*, PUT
+p, admin, /api/users/*, DELETE
+p, admin, /api/roles, GET
+p, admin, /api/products, GET
+p, admin, /api/products, POST
+p, admin, /api/products/*, GET
+p, admin, /api/products/*, PUT
+p, admin, /api/products/*, DELETE
+p, admin, /admin/*, GET
+
+p, user, /api/auth/me, GET
+p, user, /api/auth/logout, POST
+
+g, admin, user
